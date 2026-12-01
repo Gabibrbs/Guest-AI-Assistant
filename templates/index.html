@@ -55,8 +55,9 @@
           </div>
         {% endfor %}
 
-        <div class="message assistant thinking" id="thinking" hidden>
-          <p>Reading the house guide…</p>
+        {# aria-live: screen readers announce the text when the bubble appears; the dots are only decoration #}
+        <div class="message assistant thinking" id="thinking" aria-live="polite" hidden>
+          <p><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>Reading the house guide…</p>
         </div>
       </div>
 

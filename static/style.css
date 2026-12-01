@@ -134,11 +134,21 @@ button:disabled { opacity: 0.6; cursor: wait; }
   padding: 20px;
 }
 
-.message { max-width: 80%; border-radius: var(--radius); padding: 10px 14px; }
+/* Bubbles: round corners, with a small corner on the side the bubble comes from (its "tail") */
+.message {
+  max-width: 80%;
+  border-radius: 16px;
+  padding: 10px 14px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
 .message p { margin: 0; white-space: pre-line; }
-.message.guest { align-self: flex-end; background: var(--blue); color: #fff; }
-.message.assistant { align-self: flex-start; background: var(--blue-light); }
+.message.guest { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
+.message.assistant { align-self: flex-start; background: var(--blue-light); border-bottom-left-radius: 4px; }
 .message.thinking { color: var(--muted); font-style: italic; }
+
+/* "Typing" indicator: three dots that pulse one after the other (see Motion below) */
+.dots { display: inline-flex; gap: 4px; margin-right: 10px; vertical-align: middle; }
+.dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); opacity: 0.35; }
 
 .source {
   margin-top: 8px !important;
@@ -159,6 +169,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .empty { margin: auto; text-align: center; color: var(--muted); }
 .examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .chip {
+  min-height: 40px; /* big enough to tap with a finger */
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -167,8 +178,10 @@ button:disabled { opacity: 0.6; cursor: wait; }
   font-size: 0.9rem;
   color: var(--text);
   cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, color 150ms ease;
 }
-.chip:hover { border-color: var(--blue); color: var(--blue); }
+.chip:hover { border-color: var(--blue); color: var(--blue); transform: translateY(-1px); }
+.chip:focus-visible { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
 
 .notice { margin: 16px 20px 0; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; }
 .notice.error { background: var(--red-bg); color: var(--red-text); }
@@ -184,15 +197,20 @@ button:disabled { opacity: 0.6; cursor: wait; }
   padding: 16px 20px;
   border-top: 1px solid var(--border);
 }
+/* Question box: pill-shaped field and button */
 .ask input {
   flex: 1;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border-radius: 999px;
+  padding: 10px 16px;
   font: inherit;
+  font-size: 16px; /* 16 px or more: the iPhone does not zoom in when the field is tapped */
 }
-.ask input:focus { outline: 2px solid var(--blue-light); border-color: var(--blue); }
+.ask input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+.ask .button { border-radius: 999px; transition: transform 100ms ease, background 150ms ease; }
+.ask .button:active { transform: scale(0.97); } /* the button "gives" a little when pressed */
+.ask .button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--blue-light); }
 
 /* ---------- Host area ---------- */
 .host { max-width: 640px; margin: 24px auto; padding: 0 24px; }
@@ -229,6 +247,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   .layout { grid-template-columns: 1fr; padding: 0 16px; margin: 16px auto; }
   .chat { order: -1; min-height: 60vh; }
   .message { max-width: 92%; }
+  /* The question box stays at the bottom of the screen while the guest scrolls the chat */
+  .ask { position: sticky; bottom: 0; z-index: 1; background: var(--card); }
   .top { padding: 14px 16px; }
   .host { padding: 0 16px; margin: 16px auto; }
 }
@@ -240,3 +260,45 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .privacy-line { margin: 0; padding: 0 20px 14px; color: var(--muted); font-size: 0.8rem; }
 .privacy-line a { color: var(--blue); }
 .privacy p { margin: 10px 0 0; font-size: 0.95rem; }
+
+/* ---------- Motion: small, short animations, only CSS ---------- */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dot-pulse {
+  0%, 80%, 100% { opacity: 0.35; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+/* The newest exchange. After a question the app redirects to ".../#latest", so
+   :target is true only right after a new answer: older messages never move. */
+#latest:target,
+#latest:target + .message.assistant { animation: rise-in 200ms ease-out both; }
+#latest:target + .message.assistant { animation-delay: 120ms; }
+
+/* The "typing" bubble slides in when it appears, and its dots pulse in turn */
+.message.thinking { animation: rise-in 200ms ease-out both; }
+.dots span { animation: dot-pulse 1.2s ease-in-out infinite; }
+.dots span:nth-child(2) { animation-delay: 0.15s; }
+.dots span:nth-child(3) { animation-delay: 0.3s; }
+
+/* Example questions appear one after the other (40 ms apart) */
+.examples form { animation: rise-in 200ms ease-out both; }
+.examples form:nth-child(2) { animation-delay: 40ms; }
+.examples form:nth-child(3) { animation-delay: 80ms; }
+.examples form:nth-child(4) { animation-delay: 120ms; }
+.examples form:nth-child(5) { animation-delay: 160ms; }
+.examples form:nth-child(6) { animation-delay: 200ms; }
+
+/* Guests who turned animations off in their phone or computer: nothing moves */
+@media (prefers-reduced-motion: reduce) {
+  #latest:target,
+  #latest:target + .message.assistant,
+  .message.thinking,
+  .dots span,
+  .examples form { animation: none; }
+  .dots span { opacity: 0.6; }
+  .chip, .ask .button { transition: none; }
+  .chip:hover, .ask .button:active { transform: none; }
+}
