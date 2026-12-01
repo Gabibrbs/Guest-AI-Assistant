@@ -250,6 +250,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   /* The question box stays at the bottom of the screen while the guest scrolls the chat */
   .ask { position: sticky; bottom: 0; z-index: 1; background: var(--card); }
   .top { padding: 14px 16px; }
+  .brand h1 { font-size: 1.15rem; }
+  .brand p { font-size: 0.85rem; }
   .host { padding: 0 16px; margin: 16px auto; }
 }
 

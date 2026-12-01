@@ -84,5 +84,11 @@
         document.getElementById("thinking").hidden = false;
       });
     });
+
+    // CSS cannot change a placeholder's text: on phones (same 800 px as style.css)
+    // use a shorter one, so it fits next to the Ask button.
+    if (window.matchMedia("(max-width: 800px)").matches) {
+      document.querySelector(".ask input").placeholder = "Ask in any language…";
+    }
   </script>
 {% endblock %}
