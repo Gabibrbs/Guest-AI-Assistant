@@ -211,6 +211,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .ask .button { border-radius: 999px; transition: transform 100ms ease, background 150ms ease; }
 .ask .button:active { transform: scale(0.97); } /* the button "gives" a little when pressed */
 .ask .button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--blue-light); }
+/* "Start over" in the guest sidebar: a pill like the other buttons of the guest page */
+.sidebar .button { border-radius: 999px; }
 
 /* ---------- Host area ---------- */
 .host { max-width: 640px; margin: 24px auto; padding: 0 24px; }
