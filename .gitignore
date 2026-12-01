@@ -39,3 +39,6 @@ chatbot-*.zip
 
 # Ensaio geral do passo 11 (cliente fictício)
 ensaio_cliente_lisboa/
+
+# Prints antes/depois das mudanças de UI (só para rever)
+prints_ui/
