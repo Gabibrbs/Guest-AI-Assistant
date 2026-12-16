@@ -166,7 +166,23 @@ For anything else, contact me. I can usually look at it with you in a short scre
 
 ---
 
-## 9. Support
+## 9. Another way to run it: on your own server (Docker)
+
+Everything in this guide assumes PythonAnywhere, which is the simplest choice and the one I recommend. If you (or someone who looks after your IT) already run your own server, the assistant can also run there, packaged with **Docker**: a standard tool that runs the assistant in a sealed box with everything it needs, so it works the same on any server.
+
+**What stays the same:** your guest links and QR codes, the host page (section 4), the limits, the privacy notice, and the Gemini costs (section 3). Your API key and host password are kept in a settings file on your server, never inside the packaged assistant.
+
+**What is different:**
+- There is no PythonAnywhere account or bill; you pay for your own server instead.
+- The server must have a secure web address (one that starts with `https://`). Without it, the assistant does not work properly: guests lose their conversation and you cannot stay logged in to the host page.
+- Your settings, house guides and guests' conversations are in a folder on your server called `dados`. Whoever looks after the server should back it up, because I do not have access to it.
+- Where this guide says **Reload** (on PythonAnywhere's **Web** tab), on your server the assistant is restarted instead. Where it says "your PythonAnywhere account" (section 7), read "your server".
+
+If you are interested, please ask me before we start: we agree on the details for your server first.
+
+---
+
+## 10. Support
 
 Your package: **[PACKAGE]**
 
