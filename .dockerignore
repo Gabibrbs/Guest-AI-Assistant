@@ -1,0 +1,42 @@
+# Files Docker never copies into the image (with "COPY . ." in the Dockerfile).
+# The image must hold only what the app needs to run: no secrets, no client data.
+
+# Secrets: passed in by docker-compose.yml when the container starts, never built in
+.env
+.env.*
+!.env.example
+
+# Git and local tools
+.git
+.github
+.gitignore
+.claude
+CLAUDE.md
+
+# Python leftovers and the Windows virtual environment
+__pycache__
+**/__pycache__
+*.pyc
+venv
+.venv
+.pytest_cache
+
+# Client data and test uploads (the container gets dados/ through a volume)
+dados
+conversas
+ensaio_cliente_lisboa
+prints_ui
+
+# Course material and local files that are not part of the app
+referencia_tokio
+resultados_avaliacao*.csv
+chatbot-*.zip
+*.png
+*.pdf
+docs
+
+# Not needed to run the app (tests run on the computer and in GitHub Actions)
+tests
+Dockerfile
+docker-compose.yml
+.dockerignore

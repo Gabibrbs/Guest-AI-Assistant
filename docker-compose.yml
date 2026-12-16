@@ -1,0 +1,26 @@
+# Runs the guest assistant in one container: docker compose up --build
+# Guest page: http://localhost:8000/p/<slug>   Host page: http://localhost:8000/host
+
+services:
+  app:
+    # Build the image from the Dockerfile in this folder
+    build: .
+    image: guest-ai-assistant
+    # computer port : container port (gunicorn listens on 8000)
+    ports:
+      - "8000:8000"
+    # The Gemini key, SECRET_KEY, HOST_PASSWORD_HASH and the limits are read from .env
+    # when the container starts. They live only in the running container, never in the image.
+    env_file:
+      - .env
+    environment:
+      # Inside the container the data folder is always /app/dados (the volume below),
+      # whatever DATA_FOLDER says in .env.
+      DATA_FOLDER: dados
+    # The client's data folder on this computer (config.toml, uploaded guides, logos,
+    # conversations, counters) is mounted inside the container. What the host uploads is
+    # written here, so it survives "docker compose down" and rebuilding the image.
+    volumes:
+      - ./dados:/app/dados
+    # Start again after a crash or a computer restart (not after "docker compose down").
+    restart: unless-stopped

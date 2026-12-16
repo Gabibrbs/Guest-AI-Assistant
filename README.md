@@ -95,6 +95,33 @@ If PowerShell refuses to run `Activate.ps1`, run `Set-ExecutionPolicy -Scope Cur
 
 The other settings are explained in `.env.example`: the models (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`; `GEMINI_FALLBACK_MODEL`, default `gemini-3.6-flash`, `none` turns it off), the maximum wait, the question limits, the public address for the QR codes, and an optional password for the whole site (for private tests). The API key and the hashes are only read from `.env`, which is excluded from Git.
 
+## Run with Docker
+
+The same app can run in a container, with [gunicorn](https://gunicorn.org/) as the server. You need [Docker Desktop](https://www.docker.com/products/docker-desktop/). Prepare `.env` and `dados/` as in the section above (`Copy-Item .env.example .env`, `Copy-Item -Recurse exemplo dados`, then fill in `.env`), and then:
+
+```powershell
+docker compose up --build -d
+```
+
+Open http://localhost:8000/p/casa-da-ribeira-demo for the guest page and http://localhost:8000/host for the host page.
+
+```powershell
+docker compose logs -f
+```
+
+```powershell
+docker compose down
+```
+
+How it is put together:
+- `Dockerfile`: Python 3.12 (slim), a normal user instead of root, the libraries installed before the code is copied (so a code change rebuilds in seconds), and gunicorn on port 8000 with a 60-second timeout (a question can wait up to `GEMINI_MAX_WAIT_SECONDS` for Gemini).
+- `.dockerignore`: keeps `.env`, `.git`, `venv`, client data and local files out of the image.
+- `docker-compose.yml`: reads the API key, `SECRET_KEY` and `HOST_PASSWORD_HASH` from `.env` when the container starts, so they are never inside the image. The `dados/` folder is mounted into the container, so guides uploaded on the host page stay on the computer and survive `docker compose down` and a rebuild.
+- In `.env`, keep the single quotes around `HOST_PASSWORD_HASH`, as in `.env.example`: without them, Docker Compose reads the `$` signs in the hash as variables.
+- The app runs in production mode, so the session cookie is HTTPS-only. Browsers accept it on `http://localhost`; on any other address, put the container behind HTTPS.
+
+On every push, GitHub Actions runs the tests and builds the Docker image (`.github/workflows/ci.yml`).
+
 ## Running it for a host
 
 The app runs on [PythonAnywhere](https://www.pythonanywhere.com/), in the host's own account and with the host's own Gemini API key, so the accounts, the bills and the data stay theirs.
