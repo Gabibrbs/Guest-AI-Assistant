@@ -63,6 +63,7 @@ Regras para dar comandos ao cliente (aprendidas no ensaio):
 - [ ] A chave secreta da sessão (`SECRET_KEY`) gera-se na consola do servidor, na secção 6, e vai direta para o `.env`. Nunca passa pelo meu PC.
 - [ ] A senha do site (`SITE_PASSWORD_HASH`) é **só para testes**: num cliente real fica vazia.
 - [ ] Ter à mão, numa pasta do meu PC fora do projeto, os ficheiros do cliente já revistos: os documentos do guia e o logótipo de cada alojamento.
+- [ ] **Ensaio no Docker** (secção 11.1): monto o cliente no meu PC antes da chamada. Os erros no `config.toml`, no logótipo ou nos documentos aparecem aqui e não com o cliente a ver. O slug gerado no ensaio é o mesmo que uso no servidor.
 
 ## 4. Montar o código
 
@@ -137,7 +138,7 @@ No ensaio, esta secção demorou 15 min (com os erros que deram origem às regra
   rm -r dados/alojamentos/casa-da-ribeira-demo
   ```
 
-- [ ] **Uma pasta por alojamento.** Para cada alojamento, na mesma consola:
+- [ ] **Uma pasta por alojamento.** Para cada alojamento, na mesma consola (se fiz o ensaio no Docker, no passo 2 escrevo só `SLUG=` com o slug do ensaio, em vez de gerar outro):
   1. Escrever o nome do alojamento em minúsculas e com hífenes, sem acentos (por exemplo `alfama-rooftop-studio`), nesta linha:
 
      ```bash
@@ -325,7 +326,7 @@ No ensaio: 4 min 30 s.
 - [ ] Lembrar:
   - nunca mudar o slug depois de imprimir o QR;
   - nada de códigos de porta no guia.
-- [ ] Apagar do meu PC o zip e a cópia dos ficheiros do cliente.
+- [ ] Apagar do meu PC o zip, a cópia dos ficheiros do cliente e a pasta do ensaio no Docker (secção 11.1, último passo).
 
 ## 10. Depois da entrega
 
@@ -386,3 +387,151 @@ No ensaio: 4 min 30 s.
   ```
 
   E **Reload**.
+
+## 11. Opção Docker
+
+O Docker corre a mesma app num contentor, com o gunicorn (ver «Run with Docker» no README). Tem dois usos: o ensaio no meu PC (11.1, testado) e um cliente com servidor próprio (11.2, por testar). Para clientes no PythonAnywhere, as secções 5 a 8 continuam iguais.
+
+### 11.1. Ensaio do cliente no meu PC, antes da chamada
+
+Serve para confirmar o `config.toml`, o logótipo, o guia e os QR codes. Testado a 16 dez. 2026 com a demo: página com 7 documentos, login, verificação do `config.toml` e QR code. **As perguntas não funcionam no ensaio:** o `.env` leva uma chave falsa, para não gastar a quota do cliente nem a minha.
+
+- [ ] Docker Desktop aberto e o contentor da minha demo desligado (usa a mesma porta 8000). Na pasta do projeto:
+
+  ```powershell
+  docker compose down
+  ```
+
+- [ ] Uma pasta de ensaio **fora do projeto**, com o código do último commit (feito o zip da secção 4). Trocar o nome do alojamento:
+
+  ```powershell
+  $NOME = "alfama-rooftop-studio"
+  ```
+
+  ```powershell
+  $PASTA = "C:\clientes\$NOME"
+  ```
+
+  ```powershell
+  New-Item -ItemType Directory $PASTA
+  ```
+
+  ```powershell
+  git archive --format=zip --prefix=Chatbot/ -o "$PASTA\chatbot.zip" HEAD
+  ```
+
+  ```powershell
+  Expand-Archive "$PASTA\chatbot.zip" $PASTA
+  ```
+
+  ```powershell
+  Set-Location "$PASTA\Chatbot"
+  ```
+
+- [ ] **Pasta de dados e slug** (o venv do projeto continua ativo, por isso `python` funciona aqui):
+
+  ```powershell
+  Copy-Item -Recurse exemplo dados
+  ```
+
+  ```powershell
+  Remove-Item -Recurse dados\alojamentos\casa-da-ribeira-demo
+  ```
+
+  ```powershell
+  $SLUG = "$NOME-" + (python -c "import secrets; print(secrets.token_hex(3))")
+  ```
+
+  ```powershell
+  New-Item -ItemType Directory "dados\alojamentos\$SLUG\documentos"
+  ```
+
+  ```powershell
+  $SLUG
+  ```
+
+  **Apontar o slug:** é o mesmo que uso no servidor (secção 5) e no link. Com vários alojamentos, repetir com outro `$NOME`.
+
+- [ ] **Logótipo:** copiar o ficheiro do cliente para `dados\alojamentos\` + o slug, ao lado da pasta `documentos`.
+- [ ] **`dados\config.toml`:** preencher como na tabela da secção 5.
+
+  ```powershell
+  notepad dados\config.toml
+  ```
+
+- [ ] **`.env` de ensaio:**
+
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+
+  ```powershell
+  python -c "import secrets; print(secrets.token_hex(32))"
+  ```
+
+  ```powershell
+  python set_host_password.py
+  ```
+
+  ```powershell
+  notepad .env
+  ```
+
+  - `GEMINI_API_KEY=nao-usada`;
+  - `SECRET_KEY`: o texto do primeiro comando;
+  - `HOST_PASSWORD_HASH`: a linha inteira do `set_host_password.py`, **com as aspas simples** (sem elas, o Docker Compose estraga o hash por causa dos `$`). A palavra-passe é só do ensaio, não é a do cliente;
+  - `PUBLIC_BASE_URL=http://localhost:8000`;
+  - `CLIENT_IP_HEADER` e `SITE_PASSWORD_HASH` vazios.
+
+- [ ] **Arrancar.** O `-p ensaio` dá outro nome a este contentor, para não se misturar com o da minha demo:
+
+  ```powershell
+  docker compose -p ensaio up --build -d
+  ```
+
+- [ ] **Confirmar o `config.toml`** (o mesmo teste da secção 5):
+
+  ```powershell
+  docker compose -p ensaio exec app python -c "from assistant.properties import load_properties; print(list(load_properties('dados')))"
+  ```
+
+  Se aparecer `ConfigError`, corrigir o `config.toml` e reiniciar o contentor, porque a app só lê o `config.toml` quando arranca:
+
+  ```powershell
+  docker compose -p ensaio restart
+  ```
+
+- [ ] **Página e guia:** abrir `http://localhost:8000/p/` seguido do slug. Confirmar o nome, a cor, o logótipo e o contacto. Depois, em http://localhost:8000/host, entrar com a palavra-passe do ensaio e carregar todos os documentos. Confirmar o número de documentos.
+- [ ] **QR codes de teste.** Apontam para `localhost` e não são para imprimir: os verdadeiros fazem-se no servidor (secção 7). Servem para ver se o PNG sai bem:
+
+  ```powershell
+  docker compose -p ensaio exec app python make_qr_codes.py
+  ```
+
+  O PNG fica em `dados\alojamentos\` + o slug, no meu PC (a pasta `dados` está ligada ao contentor).
+
+- [ ] **Desligar.** O `config.toml` e o slug, já testados, passam para a secção 5 (copio o texto do `config.toml` para o editor do PythonAnywhere):
+
+  ```powershell
+  docker compose -p ensaio down
+  ```
+
+- [ ] Na entrega (secção 9), apagar a pasta do ensaio (tem os documentos do cliente):
+
+  ```powershell
+  Set-Location C:\
+  ```
+
+  ```powershell
+  Remove-Item -Recurse -Force "C:\clientes\$NOME"
+  ```
+
+### 11.2. Cliente com servidor próprio (VPS com Docker): por testar
+
+**Nunca fiz um deploy assim.** Antes do primeiro cliente com esta opção, fazer um ensaio cronometrado (como o de 26 nov. 2026) e escrever aqui os passos que funcionaram. O que já sei:
+
+- [ ] **HTTPS é obrigatório.** Em produção, o cookie da sessão só viaja por HTTPS, e o contentor só fala HTTP. Sem um proxy com HTTPS à frente, o login do anfitrião não funciona fora de `localhost`.
+- [ ] **`CLIENT_IP_HEADER`** só se o proxy escrever esse cabeçalho (como o `X-Real-IP` do PythonAnywhere). Sem isso, os limites de login veem todos os visitantes com o IP do proxy: 5 palavras-passe erradas de um bloqueiam o login a todos durante 15 min. (O limite de perguntas por hóspede conta pela sessão, não pelo IP.)
+- [ ] **O `.env` e a pasta `dados/` ficam no servidor,** ao lado do `docker-compose.yml`, e nunca na imagem. As cópias de segurança são de `dados/`, como na secção 10.
+- [ ] **Atualizar o código:** novo zip, `unzip -o` e depois `docker compose up --build -d`.
+- [ ] **Quem paga e quem é dono:** o servidor fica na conta do cliente, como no PythonAnywhere. Confirmar o preço e se o cliente consegue criar a conta sozinho, antes de propor esta opção.
