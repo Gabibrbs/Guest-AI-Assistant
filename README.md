@@ -103,7 +103,7 @@ The same app can run in a container, with [gunicorn](https://gunicorn.org/) as t
 docker compose up --build -d
 ```
 
-Open http://localhost:8000/p/casa-da-ribeira-demo for the guest page and http://localhost:8000/host for the host page.
+Open http://localhost:8000/p/casa-da-ribeira-demo for the guest page and http://localhost:8000/host for the host page. The same command also starts the [REST API](#rest-api) on http://localhost:8001.
 
 ```powershell
 docker compose logs -f
@@ -117,10 +117,51 @@ How it is put together:
 - `Dockerfile`: Python 3.12 (slim), a normal user instead of root, the libraries installed before the code is copied (so a code change rebuilds in seconds), and gunicorn on port 8000 with a 60-second timeout (a question can wait up to `GEMINI_MAX_WAIT_SECONDS` for Gemini).
 - `.dockerignore`: keeps `.env`, `.git`, `venv`, client data and local files out of the image.
 - `docker-compose.yml`: reads the API key, `SECRET_KEY` and `HOST_PASSWORD_HASH` from `.env` when the container starts, so they are never inside the image. The `dados/` folder is mounted into the container, so guides uploaded on the host page stay on the computer and survive `docker compose down` and a rebuild.
+- A second service, `api`, runs the REST API from the same image with uvicorn on port 8001. It gets the same `.env` and the same `dados/` folder, so it reads the same guides and counts in the same daily limit.
 - In `.env`, keep the single quotes around `HOST_PASSWORD_HASH`, as in `.env.example`: without them, Docker Compose reads the `$` signs in the hash as variables.
 - The app runs in production mode, so the session cookie is HTTPS-only. Browsers accept it on `http://localhost`; on any other address, put the container behind HTTPS.
 
 On every push, GitHub Actions runs the tests and builds the Docker image (`.github/workflows/ci.yml`).
+
+## REST API
+
+The same assistant is also available as a small JSON API, built with [FastAPI](https://fastapi.tiangolo.com/), for another program to use (a booking website, an app or a messaging bot). It lives in `api/` and reuses the code in `assistant/`: the same prompt, the same guides, the same Gemini settings from `.env` and the same daily limit as the guest page. The Flask pages do not change.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/health` | `{"status": "ok"}` when the API is running. Does not call Gemini. |
+| `GET /api/properties` | The slug and name of each property in `config.toml`. |
+| `POST /api/properties/{slug}/ask` | Answers `{"question": "..."}` from that property's guide. |
+
+The answer has three fields: `answer` (in the language of the question), `source` (the names of the guide's documents it comes from, empty when there are none) and `in_guide` (`false` when the guide does not have the answer). The API keeps no conversation: each question stands alone.
+
+Error codes:
+- `404`: there is no property with that slug.
+- `422`: the request is not valid JSON of that shape (no question, an empty one, one longer than 2,000 characters, or an unknown field). FastAPI says which field is wrong.
+- `429`: the question limit is reached: `GUEST_QUESTIONS_PER_HOUR` per caller's IP address, or `QUESTIONS_PER_DAY` for the page and the API together. With Docker Desktop, every caller reaches the container from the same address, so there the hourly limit counts all callers together (`CLIENT_IP_HEADER` fixes this behind a proxy that sends the real address).
+- `502` or `503`: Gemini could not answer, is busy, or the API key is missing.
+
+Error messages come in `detail`, in the language of the `Accept-Language` header when it is English, Portuguese, Spanish, French, German or Italian, and in English otherwise.
+
+With Docker running (`docker compose up --build -d`), or on its own with `uvicorn api.asgi:app --port 8001` in the activated virtual environment:
+
+```bash
+curl http://localhost:8001/api/properties
+
+curl -X POST http://localhost:8001/api/properties/casa-da-ribeira-demo/ask \
+     -H "Content-Type: application/json" \
+     -d '{"question": "What is the Wi-Fi password?"}'
+```
+
+The reply has this shape: `{"answer": "...", "source": ["the-house.md"], "in_guide": true}`. In Windows PowerShell, the same question is easier to send with `Invoke-RestMethod`:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8001/api/properties/casa-da-ribeira-demo/ask -ContentType "application/json" -Body '{"question": "What is the Wi-Fi password?"}'
+```
+
+FastAPI writes the documentation from the code: open **http://localhost:8001/docs** to see every endpoint, the request and response fields, and to try them in the browser ("Try it out"). The raw OpenAPI description is at `/openapi.json`.
+
+The API is not part of the PythonAnywhere setup: it runs with Docker or uvicorn. It has no password of its own, like the guest page, and `SITE_PASSWORD_HASH` does not apply to it.
 
 ## Running it for a host
 
@@ -156,7 +197,7 @@ I tested it end to end on 26 November 2026 with a second fictional property (a s
 python -m pytest -q
 ```
 
-390 tests, all passing, in about 25 seconds. They never call the real API: the Gemini client is replaced by a fake one that returns prepared replies or raises API errors, and the waits and the clock are replaced so no test sleeps.
+421 tests, all passing, in about 25 seconds. They never call the real API: the Gemini client is replaced by a fake one that returns prepared replies or raises API errors, and the waits and the clock are replaced so no test sleeps.
 
 - **Documents:** each file type, accents and the Windows BOM, empty files, wrong encoding, broken, scanned (no text) and password-protected PDFs.
 - **Prompt and answers:** every document is in the prompt with its name; one or several sources; "not in the documents"; invented source names are dropped; the gender rule and the host's message are in the prompt.
@@ -167,6 +208,7 @@ python -m pytest -q
 - **Properties:** `config.toml` checks (slug, colour, logo type and size), several properties with separate guides and links, uploads going only to the right property.
 - **QR codes, privacy and production:** the QR code opens the right link; the privacy notice in six languages; debug off and HTTPS-only cookie in production; the optional site password.
 - **Evaluation script:** its automatic checks and CSV output, with the fake client.
+- **REST API:** with FastAPI's `TestClient`: health and properties, answers with and without a source, 404 for an unknown property, 422 for invalid requests (before any call to Gemini), 429 for the hourly and daily limits (the daily one shared with the guest page), Gemini errors, messages in the caller's language, no question text in the logs, and the `/docs` page.
 
 ## Evaluation with the real API
 

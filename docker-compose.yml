@@ -1,5 +1,6 @@
-# Runs the guest assistant in one container: docker compose up --build
+# Runs the guest assistant in two containers from the same image: docker compose up --build
 # Guest page: http://localhost:8000/p/<slug>   Host page: http://localhost:8000/host
+# REST API:   http://localhost:8001/api/...    API documentation: http://localhost:8001/docs
 
 services:
   app:
@@ -23,4 +24,23 @@ services:
     volumes:
       - ./dados:/app/dados
     # Start again after a crash or a computer restart (not after "docker compose down").
+    restart: unless-stopped
+
+  api:
+    # The same image as "app" (same code and libraries); only the command is different:
+    # uvicorn runs the FastAPI app in api/asgi.py instead of gunicorn running the Flask pages.
+    build: .
+    image: guest-ai-assistant
+    command: ["uvicorn", "api.asgi:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    # The same secrets and limits as the guest pages
+    env_file:
+      - .env
+    environment:
+      DATA_FOLDER: dados
+    # The same data folder: the API reads the same guides and counts in the same
+    # limites.sqlite3, so the daily limit is one total for the page and the API together.
+    volumes:
+      - ./dados:/app/dados
     restart: unless-stopped

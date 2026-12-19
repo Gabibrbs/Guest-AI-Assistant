@@ -31,8 +31,9 @@ RUN useradd --create-home --uid 1000 appuser \
     && chown appuser:appuser /app/dados
 USER appuser
 
-# The port gunicorn listens on (documentation; docker-compose.yml opens it on the computer).
-EXPOSE 8000
+# The ports the servers listen on (documentation; docker-compose.yml opens them on the computer):
+# 8000 for the guest and host pages (gunicorn), 8001 for the REST API (uvicorn, the "api" service).
+EXPOSE 8000 8001
 
 # gunicorn runs `application` from wsgi.py:
 # - 0.0.0.0: listen on the container's network, not only inside it (127.0.0.1 would not be
@@ -41,4 +42,5 @@ EXPOSE 8000
 #   conversations and counters are files in dados/, so every worker sees the same data;
 # - timeout 60 s: a question can wait up to GEMINI_MAX_WAIT_SECONDS (40 s by default) for
 #   Gemini, and gunicorn's default of 30 s would cut it.
+# (The "api" service in docker-compose.yml replaces this command with uvicorn.)
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--timeout", "60", "wsgi:application"]
