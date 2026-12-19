@@ -29,6 +29,16 @@ def test_prompt_has_question_business_name_and_rules():
     assert "same language as the question" in prompt
 
 
+def test_prompt_says_to_answer_in_the_questions_language_not_the_examples():
+    prompt = build_prompt(DOCUMENTS, "And the address?", "Casa Test")
+
+    assert ("ALWAYS answer in the language of the guest's current question, "
+            "never in the language of the examples below.") in prompt
+    # two "not in the guide" examples in different languages, so neither language is copied
+    assert "Answer: Essa informação não consta do guia da casa." in prompt
+    assert "Answer: That information is not in the house guide." in prompt
+
+
 def test_prompt_says_not_to_assume_the_hosts_gender():
     prompt = build_prompt(DOCUMENTS, "Question?", "Casa Test")
 
