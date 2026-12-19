@@ -167,8 +167,8 @@ The API is not part of the PythonAnywhere setup: it runs with Docker or uvicorn.
 
 The app runs on [PythonAnywhere](https://www.pythonanywhere.com/), in the host's own account and with the host's own Gemini API key, so the accounts, the bills and the data stay theirs.
 
-- [DELIVERY.md](DELIVERY.md) is the guide for the host, in plain English: accounts, costs, Google's paid-tier rule for the EEA, turning off Google's request logs, changing the guide and the password, and what to do if something stops working.
-- [SETUP_CHECKLIST.md](SETUP_CHECKLIST.md) is my own step-by-step list (in Portuguese) for setting up a new client, from the guide received to the link delivered.
+- [DELIVERY.md](DELIVERY.md) is the guide for the host, in plain English: accounts, costs, Google's paid-tier rule for the EEA, turning off Google's request logs, changing the guide and the password, and what to do if something stops working. It also explains, without setup steps, what changes if a host would rather run it with Docker on their own server.
+- [SETUP_CHECKLIST.md](SETUP_CHECKLIST.md) is my own step-by-step list (in Portuguese) for setting up a new client, from the guide received to the link delivered. Its Docker section is a rehearsal on my computer before the setup call: the client's `config.toml`, logo, guide and QR codes are checked in a local container, and the slug made there is reused on the server. I tested it with the example guide on 16 December 2026. Running Docker on a host's own server is not tested yet.
 
 I tested it end to end on 26 November 2026 with a second fictional property (a studio in Lisbon), following the checklist as if it were a real client, on a private PythonAnywhere deployment. The technical part took about 36 minutes, including the mistakes the checklist caused; the checklist was then corrected. On that test server, my 3 test questions took between 0.5 and 1.8 seconds each (the server's response time, from its access log). That is only three questions; the larger sample is the 17-question evaluation below, with a median of 3.0 seconds.
 
