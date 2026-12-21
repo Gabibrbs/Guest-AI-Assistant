@@ -119,7 +119,7 @@ def test_login_never_sends_the_visitor_to_another_website(data_folder, private, 
     assert response.headers["Location"] == "/"
 
 
-def test_site_login_is_blocked_after_5_failed_attempts(data_folder, private):
+def test_site_login_is_blocked_after_5_failed_attempts(data_folder, private, pinned_limits_clock):
     app, _ = make_app(data_folder)
     browser = app.test_client()
     for _ in range(5):
@@ -151,7 +151,7 @@ def host_login_works(browser, address, real_ip):
     return "Your properties" in page_text(response)
 
 
-def test_behind_pythonanywhere_limits_use_the_real_visitor_address(data_folder, monkeypatch):
+def test_behind_pythonanywhere_limits_use_the_real_visitor_address(data_folder, monkeypatch, pinned_limits_clock):
     """All requests come from the load balancer (10.0.0.1); X-Real-IP tells visitors apart."""
     monkeypatch.setenv("CLIENT_IP_HEADER", "X-Real-IP")
     app, _ = make_app(data_folder)
@@ -162,7 +162,7 @@ def test_behind_pythonanywhere_limits_use_the_real_visitor_address(data_folder, 
     assert host_login_works(app.test_client(), "10.0.0.1", "198.51.100.7")     # the real host is not
 
 
-def test_without_the_setting_the_header_is_ignored(data_folder):
+def test_without_the_setting_the_header_is_ignored(data_folder, pinned_limits_clock):
     """On a server without the proxy, a visitor could write any address in X-Real-IP."""
     app, _ = make_app(data_folder)
     for number in range(5):
@@ -171,7 +171,7 @@ def test_without_the_setting_the_header_is_ignored(data_folder):
     assert not host_login_works(app.test_client(), "203.0.113.9", "192.0.2.99")  # still blocked
 
 
-def test_missing_header_falls_back_to_the_connection_address(data_folder, monkeypatch):
+def test_missing_header_falls_back_to_the_connection_address(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("CLIENT_IP_HEADER", "X-Real-IP")
     app, _ = make_app(data_folder)
     for _ in range(5):

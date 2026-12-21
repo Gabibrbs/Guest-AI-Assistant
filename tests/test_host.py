@@ -309,7 +309,7 @@ def test_password_script_makes_a_line_the_app_accepts():
 
 # ---------- Too many failed logins ----------
 
-def test_login_is_blocked_after_5_failed_attempts(documents_folder):
+def test_login_is_blocked_after_5_failed_attempts(documents_folder, pinned_limits_clock):
     app, _ = make_app(documents_folder)
     browser = app.test_client()
     for _ in range(5):
@@ -321,7 +321,7 @@ def test_login_is_blocked_after_5_failed_attempts(documents_folder):
     assert "Your properties" not in html
 
 
-def test_blocked_address_does_not_block_other_addresses(documents_folder):
+def test_blocked_address_does_not_block_other_addresses(documents_folder, pinned_limits_clock):
     app, _ = make_app(documents_folder)
     attacker, host_browser = app.test_client(), app.test_client()
     for _ in range(5):
@@ -333,7 +333,7 @@ def test_blocked_address_does_not_block_other_addresses(documents_folder):
     assert "Your properties" in html
 
 
-def test_total_failed_attempts_from_many_addresses_are_limited(documents_folder):
+def test_total_failed_attempts_from_many_addresses_are_limited(documents_folder, pinned_limits_clock):
     app, _ = make_app(documents_folder)
     browser = app.test_client()
     for number in range(20):  # 20 different addresses, 1 attempt each
@@ -345,7 +345,7 @@ def test_total_failed_attempts_from_many_addresses_are_limited(documents_folder)
     assert "Too many failed attempts" in html
 
 
-def test_successful_logins_are_not_counted_as_failures(documents_folder):
+def test_successful_logins_are_not_counted_as_failures(documents_folder, pinned_limits_clock):
     app, _ = make_app(documents_folder)
     for _ in range(7):
         browser = app.test_client()
