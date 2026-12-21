@@ -80,6 +80,57 @@ def test_conversation_history_is_kept(data_folder):
     assert "First answer." in html and "Second answer." in html
 
 
+def test_follow_up_question_is_sent_with_the_earlier_exchange(data_folder):
+    browser, fake = make_app(
+        data_folder,
+        "Check-in is from 15:00.\nSOURCE: the-house.md",
+        "Check-out is until 11:00.\nSOURCE: the-house.md",
+    )
+
+    browser.post(f"{GUEST}/ask", data={"question": "What time is check-in?"})
+    browser.post(f"{GUEST}/ask", data={"question": "And check-out?"})
+
+    assert "<history>" not in fake.models.calls[0]["contents"]  # the first question has no history
+    second = fake.models.calls[1]["contents"]
+    assert "Guest: What time is check-in?\nAssistant: Check-in is from 15:00." in second
+    assert second.endswith("Question: And check-out?\nAnswer:")
+
+
+def test_only_the_last_3_exchanges_are_sent(data_folder):
+    replies = [f"Answer {n}.\nSOURCE: the-house.md" for n in range(1, 6)]
+    browser, fake = make_app(data_folder, *replies)
+
+    for n in range(1, 6):
+        browser.post(f"{GUEST}/ask", data={"question": f"Question {n}?"})
+
+    last = fake.models.calls[-1]["contents"]
+    assert "Question 1?" not in last
+    assert last.index("Guest: Question 2?") < last.index("Guest: Question 3?") < last.index("Guest: Question 4?")
+    assert last.endswith("Question: Question 5?\nAnswer:")
+
+
+def test_history_of_one_guest_is_never_sent_with_another_guests_question(data_folder):
+    anna, fake = make_app(data_folder, "Answer for Anna.\nSOURCE: the-house.md", "Answer for Bruno.\nSOURCE: the-house.md")
+    bruno = anna.application.test_client()
+
+    anna.post(f"{GUEST}/ask", data={"question": "Question from Anna?"})
+    bruno.post(f"{GUEST}/ask", data={"question": "Question from Bruno?"})
+
+    bruno_prompt = fake.models.calls[1]["contents"]
+    assert "Question from Anna?" not in bruno_prompt and "Answer for Anna." not in bruno_prompt
+    assert "<history>" not in bruno_prompt
+
+
+def test_start_over_also_clears_the_history_sent_to_the_model(data_folder):
+    browser, fake = make_app(data_folder, "First.\nSOURCE: the-house.md", "Second.\nSOURCE: the-house.md")
+
+    browser.post(f"{GUEST}/ask", data={"question": "Old question?"})
+    browser.post(f"{GUEST}/reset")
+    browser.post(f"{GUEST}/ask", data={"question": "New question?"})
+
+    assert "<history>" not in fake.models.calls[1]["contents"]
+
+
 def test_ask_redirects_to_the_latest_answer(data_folder):
     browser, _ = make_app(data_folder, "Answer.\nSOURCE: the-house.md")
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from assistant.prompt import build_prompt, parse_answer
+from assistant.prompt import Answer, build_prompt, parse_answer
 
 DOCUMENTS = {
     "the-house.md": "Wi-Fi password: azulejo2026",
@@ -55,6 +55,54 @@ def test_braces_in_documents_or_question_do_not_break_the_prompt():
     prompt = build_prompt({"code.txt": "Door code {1234}"}, "What is {this}?", "Casa Test")
     assert "Door code {1234}" in prompt
     assert "What is {this}?" in prompt
+
+
+# ---------- Conversation history (follow-up questions) ----------
+
+def turns(*numbers):
+    """A conversation with one exchange per number: "Question 1?" -> "Answer 1."."""
+    return [{"question": f"Question {n}?", "answer": Answer(text=f"Answer {n}.", sources=["the-house.md"])}
+            for n in numbers]
+
+
+def test_empty_conversation_gives_the_same_prompt_as_no_history():
+    without = build_prompt(DOCUMENTS, "Question?", "Casa Test")
+
+    assert build_prompt(DOCUMENTS, "Question?", "Casa Test", history=[]) == without
+    assert "<history>" not in without
+
+
+def test_history_has_only_the_last_3_exchanges_oldest_first():
+    prompt = build_prompt(DOCUMENTS, "And check-out?", "Casa Test", history=turns(1, 2, 3, 4, 5))
+
+    assert "Question 1?" not in prompt and "Answer 2." not in prompt
+    block = prompt[prompt.index("<history>\n"):prompt.index("</history>")]
+    assert block == ("<history>\n"
+                     "Guest: Question 3?\nAssistant: Answer 3.\n"
+                     "Guest: Question 4?\nAssistant: Answer 4.\n"
+                     "Guest: Question 5?\nAssistant: Answer 5.\n")
+
+
+def test_history_comes_after_the_documents_and_before_the_current_question():
+    prompt = build_prompt(DOCUMENTS, "And check-out?", "Casa Test", history=turns(1))
+
+    assert prompt.index("house-rules.md") < prompt.index("<history>\n")
+    assert prompt.index("</history>") < prompt.index("Question: And check-out?\nAnswer:")
+    assert prompt.endswith("Question: And check-out?\nAnswer:")
+
+
+def test_history_rules_keep_the_answer_in_the_documents_and_the_current_language():
+    prompt = build_prompt(DOCUMENTS, "And the address?", "Casa Test", history=turns(1))
+
+    assert "Use it ONLY to understand what the current question refers to" in prompt
+    assert "Take the answer ONLY from the documents above. Never take it from an earlier answer" in prompt
+    assert "ALWAYS answer in the language of the current question" in prompt
+
+
+def test_braces_in_the_history_do_not_break_the_prompt():
+    history = [{"question": "Code {x}?", "answer": Answer(text="It is {1234}.")}]
+    prompt = build_prompt(DOCUMENTS, "Question?", "Casa Test", history=history)
+    assert "Guest: Code {x}?\nAssistant: It is {1234}." in prompt
 
 
 # ---------- parse_answer ----------

@@ -326,11 +326,13 @@ def create_app(client=None, data_folder=None, production=False):
             flash(limits.limit_message("day", request.accept_languages), "error")
             return redirect(url_for("guest_page", slug=slug, _anchor="ask"))
 
+        # The guest's earlier questions go with the new one, so "And check-out?" makes sense
+        history = conversations.load_history(guest_conversations(prop), guest_id)
         try:
             answer = answer_question(get_client(), get_model_name(), get_documents(prop), question,
                                      business_name=prop.name, not_found_message=prop.not_found_message,
                                      fallback_model=get_fallback_model_name(),
-                                     max_wait_seconds=max_wait_seconds)
+                                     max_wait_seconds=max_wait_seconds, history=history)
         except GeminiError as error:
             # The log gets the English reason (never the question); the guest gets their language
             app.logger.warning("No answer for a guest: %s", error)

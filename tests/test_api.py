@@ -64,6 +64,14 @@ def test_ask_returns_answer_source_and_in_guide(data_folder):
     }
 
 
+def test_api_keeps_no_history_every_question_stands_alone(data_folder):
+    client, gemini = make_api(data_folder, WIFI_REPLY, WIFI_REPLY)
+    client.post(ASK, json={"question": "What is the Wi-Fi password?"})
+    client.post(ASK, json={"question": "And the address?"})
+    second = gemini.models.calls[1]["contents"]
+    assert "<history>" not in second and "What is the Wi-Fi password?" not in second
+
+
 def test_ask_sends_the_question_and_the_whole_guide_to_gemini(data_folder):
     client, gemini = make_api(data_folder, WIFI_REPLY)
     client.post(ASK, json={"question": "  What is the Wi-Fi password?  "})

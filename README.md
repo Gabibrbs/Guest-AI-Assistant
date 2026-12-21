@@ -20,6 +20,7 @@ This is a project for my freelance work (Python automation and AI integrations):
 - When the answer is not in the guide, it says so and suggests what to do, using the host's own message (for example "Please message the host on Airbnb"), translated.
 - Replies in the language of the question, even though the guide is in English.
 - Each guest (each browser) has their own conversation. It is saved on the server for 24 hours after the last message and then deleted.
+- Follow-up questions work ("What time is check-in?" then "And check-out?"): the guest's last 3 questions and answers go to the model in a separate block marked as history. The prompt says to use it only to understand the question, to take the answer only from the guide, and to answer in the language of the current question.
 - A short privacy notice under the question box, and a privacy page in six languages: questions are sent to Google's Gemini API, guests should not write personal data, the assistant is for adults, and conversations are deleted after 24 hours.
 
 **For the host**
@@ -197,12 +198,12 @@ I tested it end to end on 26 November 2026 with a second fictional property (a s
 python -m pytest -q
 ```
 
-421 tests, all passing, in about 25 seconds. They never call the real API: the Gemini client is replaced by a fake one that returns prepared replies or raises API errors, and the waits and the clock are replaced so no test sleeps.
+432 tests, all passing, in about 25 seconds. They never call the real API: the Gemini client is replaced by a fake one that returns prepared replies or raises API errors, and the waits and the clock are replaced so no test sleeps.
 
 - **Documents:** each file type, accents and the Windows BOM, empty files, wrong encoding, broken, scanned (no text) and password-protected PDFs.
 - **Prompt and answers:** every document is in the prompt with its name; one or several sources; "not in the documents"; invented source names are dropped; the gender rule and the host's message are in the prompt.
 - **API calls:** retries on 429/500/503/504 and connection errors, no retries on permanent errors, the fallback model (used only after temporary errors), the 40-second maximum wait, empty replies, missing API key.
-- **Conversations:** two browsers never see each other's conversation; invalid guest ids; only the last 20 turns kept; deletion after 24 hours.
+- **Conversations:** two browsers never see each other's conversation; only the last 3 exchanges, oldest first, go to the model with a new question, none for an empty conversation or after "Start over", and never another guest's; invalid guest ids; only the last 20 turns kept; deletion after 24 hours.
 - **Host page:** login, wrong passwords, blocking after repeated failures, session expiry, upload (one or several files, invalid, too large, cleaned file names), replace, delete, guests cannot reach any host page.
 - **Limits:** per guest per hour, per day for everyone, messages in six languages.
 - **Properties:** `config.toml` checks (slug, colour, logo type and size), several properties with separate guides and links, uploads going only to the right property.
@@ -251,7 +252,7 @@ Results with the main model, `gemini-3.5-flash-lite`, on 25 November 2026 (free 
 - **The gender rule is not always followed when the guide has the host's name.** In the same three repetitions, one answer called the host "a anfitriã" (the female form), most likely from the name in the guide.
 - **Speed and "busy" errors depend on Google's service.** The fallback model reduces, but cannot remove, the chance that a guest sees "The assistant is busy right now", and the 40-second limit means a very slow answer is cut off.
 - **Free-tier quota:** in my account (free tier, November 2026) Google AI Studio showed 500 requests per day for `gemini-3.5-flash-lite` and 20 per day for the Flash models. The free tier is only for trying the app: Google's terms allow only paid services for apps used by people in the EEA, Switzerland or the UK.
-- **Each question is answered on its own.** The conversation is shown on the page, but earlier questions are not sent to the model, so a follow-up like "and on Sunday?" will not work. Ask complete questions.
+- **Follow-ups reach back only 3 questions.** A question that refers to something asked earlier than that is read on its own. The REST API keeps no conversation at all.
 - **The model can still be wrong.** The prompt rules and the source check reduce the risk, and the evaluation script measures it, but they can't remove it completely.
 
 ## Background
