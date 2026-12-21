@@ -45,12 +45,14 @@ def documents_folder(data_folder):
 
 @pytest.fixture
 def pinned_limits_clock(monkeypatch):
-    """Stop the limits' clock in the middle of a 15-minute window (7 min 30 s past midnight UTC).
+    """Stop the limits' clock at 00:07:30 UTC: the middle of a 15-minute window, far from the
+    start or end of an hour or a day.
 
-    The login limits count in fixed windows (xx:00, xx:15, xx:30, xx:45). With the real clock,
-    a test that crosses one of those moments splits its failed attempts between two windows
-    and the block it expects never comes. Only assistant/limits.py sees this clock: the rest
-    of the app (for example the host's 8-hour session) keeps the real one.
+    The limits count in fixed windows: failed logins every 15 minutes (xx:00, xx:15, xx:30,
+    xx:45), guest questions every hour and every day. With the real clock, a test that crosses
+    one of those moments splits its counts between two windows and the block it expects never
+    comes. Only assistant/limits.py sees this clock: the rest of the app (for example the
+    host's 8-hour session) keeps the real one.
     """
     middle_of_a_window = 1_800_000_000 // DAY * DAY + 7 * 60 + 30
     monkeypatch.setattr("assistant.limits.time", SimpleNamespace(time=lambda: middle_of_a_window))

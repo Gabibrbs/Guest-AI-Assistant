@@ -144,7 +144,7 @@ def test_body_that_is_not_json_is_422(data_folder):
     assert response.status_code == 422
 
 
-def test_invalid_request_does_not_use_up_the_daily_limit(data_folder, monkeypatch):
+def test_invalid_request_does_not_use_up_the_daily_limit(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("QUESTIONS_PER_DAY", "1")
     client, _ = make_api(data_folder, WIFI_REPLY)
     client.post(ASK, json={"question": ""})
@@ -158,7 +158,7 @@ def test_longest_allowed_question_is_accepted(data_folder):
 
 # ---------- 429: limits ----------
 
-def test_daily_limit_is_429_and_gemini_is_not_called(data_folder, monkeypatch):
+def test_daily_limit_is_429_and_gemini_is_not_called(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("QUESTIONS_PER_DAY", "2")
     client, gemini = make_api(data_folder, WIFI_REPLY, WIFI_REPLY)
     assert client.post(ASK, json={"question": "Wi-Fi?"}).status_code == 200
@@ -169,7 +169,7 @@ def test_daily_limit_is_429_and_gemini_is_not_called(data_folder, monkeypatch):
     assert len(gemini.models.calls) == 2
 
 
-def test_limit_message_is_in_the_callers_language(data_folder, monkeypatch):
+def test_limit_message_is_in_the_callers_language(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("QUESTIONS_PER_DAY", "1")
     client, _ = make_api(data_folder, WIFI_REPLY)
     client.post(ASK, json={"question": "Wi-Fi?"})
@@ -178,7 +178,7 @@ def test_limit_message_is_in_the_callers_language(data_folder, monkeypatch):
     assert response.json()["detail"].startswith("O assistente atingiu o limite de perguntas")
 
 
-def test_the_daily_limit_is_shared_with_the_guest_page(data_folder, monkeypatch):
+def test_the_daily_limit_is_shared_with_the_guest_page(data_folder, monkeypatch, pinned_limits_clock):
     """The API and the Flask page count in the same limites.sqlite3: one daily total."""
     monkeypatch.setenv("QUESTIONS_PER_DAY", "1")
     flask_client = create_app(client=FakeGeminiClient(WIFI_REPLY), data_folder=data_folder).test_client()
@@ -190,7 +190,7 @@ def test_the_daily_limit_is_shared_with_the_guest_page(data_folder, monkeypatch)
     assert gemini.models.calls == []
 
 
-def test_hourly_limit_per_caller_is_429(data_folder, monkeypatch):
+def test_hourly_limit_per_caller_is_429(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("GUEST_QUESTIONS_PER_HOUR", "1")
     client, _ = make_api(data_folder, WIFI_REPLY)
     assert client.post(ASK, json={"question": "Wi-Fi?"}).status_code == 200
@@ -199,7 +199,7 @@ def test_hourly_limit_per_caller_is_429(data_folder, monkeypatch):
     assert "in the last hour" in response.json()["detail"]
 
 
-def test_hourly_limit_counts_each_address_apart(data_folder, monkeypatch):
+def test_hourly_limit_counts_each_address_apart(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("GUEST_QUESTIONS_PER_HOUR", "1")
     monkeypatch.setenv("CLIENT_IP_HEADER", "X-Real-IP")
     client, _ = make_api(data_folder, WIFI_REPLY, WIFI_REPLY)

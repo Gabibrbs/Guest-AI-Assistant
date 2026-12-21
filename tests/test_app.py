@@ -324,7 +324,7 @@ def test_app_refuses_to_start_without_a_required_setting(data_folder, monkeypatc
 
 # ---------- Question limits ----------
 
-def test_guest_hourly_limit_stops_questions_before_the_api(data_folder, monkeypatch):
+def test_guest_hourly_limit_stops_questions_before_the_api(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("GUEST_QUESTIONS_PER_HOUR", "2")
     browser, fake = make_app(data_folder, "One.\nSOURCE: the-house.md", "Two.\nSOURCE: the-house.md")
 
@@ -337,7 +337,7 @@ def test_guest_hourly_limit_stops_questions_before_the_api(data_folder, monkeypa
     assert "Third?" not in html
 
 
-def test_guest_limit_applies_to_each_guest_separately(data_folder, monkeypatch):
+def test_guest_limit_applies_to_each_guest_separately(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("GUEST_QUESTIONS_PER_HOUR", "1")
     anna, fake = make_app(data_folder, "For Anna.\nSOURCE: the-house.md", "For Bruno.\nSOURCE: the-house.md")
     bruno = anna.application.test_client()
@@ -349,7 +349,7 @@ def test_guest_limit_applies_to_each_guest_separately(data_folder, monkeypatch):
     assert len(fake.models.calls) == 2
 
 
-def test_daily_limit_counts_all_guests_together(data_folder, monkeypatch):
+def test_daily_limit_counts_all_guests_together(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("QUESTIONS_PER_DAY", "2")
     first, fake = make_app(data_folder, "A.\nSOURCE: the-house.md", "B.\nSOURCE: the-house.md")
     second, third = first.application.test_client(), first.application.test_client()
@@ -362,7 +362,7 @@ def test_daily_limit_counts_all_guests_together(data_folder, monkeypatch):
     assert len(fake.models.calls) == 2
 
 
-def test_limit_message_uses_the_browser_language(data_folder, monkeypatch):
+def test_limit_message_uses_the_browser_language(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("QUESTIONS_PER_DAY", "1")
     browser, _ = make_app(data_folder, "A.\nSOURCE: the-house.md")
     browser.post(f"{GUEST}/ask", data={"question": "One?"})
@@ -373,7 +373,7 @@ def test_limit_message_uses_the_browser_language(data_folder, monkeypatch):
     assert "O assistente atingiu o limite de perguntas por hoje." in html
 
 
-def test_empty_questions_do_not_count_towards_the_limit(data_folder, monkeypatch):
+def test_empty_questions_do_not_count_towards_the_limit(data_folder, monkeypatch, pinned_limits_clock):
     monkeypatch.setenv("GUEST_QUESTIONS_PER_HOUR", "1")
     browser, fake = make_app(data_folder, "Real answer.\nSOURCE: the-house.md")
 
@@ -384,7 +384,7 @@ def test_empty_questions_do_not_count_towards_the_limit(data_folder, monkeypatch
     assert "Real answer." in html
 
 
-def test_limit_does_not_log_the_question_text(data_folder, monkeypatch, caplog):
+def test_limit_does_not_log_the_question_text(data_folder, monkeypatch, caplog, pinned_limits_clock):
     monkeypatch.setenv("GUEST_QUESTIONS_PER_HOUR", "1")
     browser, _ = make_app(data_folder, "A.\nSOURCE: the-house.md")
     browser.post(f"{GUEST}/ask", data={"question": "First?"})
