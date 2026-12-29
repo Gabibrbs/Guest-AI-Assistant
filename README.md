@@ -122,7 +122,7 @@ How it is put together:
 - In `.env`, keep the single quotes around `HOST_PASSWORD_HASH`, as in `.env.example`: without them, Docker Compose reads the `$` signs in the hash as variables.
 - The app runs in production mode, so the session cookie is HTTPS-only. Browsers accept it on `http://localhost`; on any other address, put the container behind HTTPS.
 
-On every push, GitHub Actions runs the tests and builds the Docker image (`.github/workflows/ci.yml`).
+On every push, GitHub Actions runs the tests, runs the [Postman tests](#api-tests-with-postman) and builds the Docker image (`.github/workflows/ci.yml`).
 
 ## REST API
 
@@ -210,6 +210,33 @@ python -m pytest -q
 - **QR codes, privacy and production:** the QR code opens the right link; the privacy notice in six languages; debug off and HTTPS-only cookie in production; the optional site password.
 - **Evaluation script:** its automatic checks and CSV output, with the fake client.
 - **REST API:** with FastAPI's `TestClient`: health and properties, answers with and without a source, 404 for an unknown property, 422 for invalid requests (before any call to Gemini), 429 for the hourly and daily limits (the daily one shared with the guest page), Gemini errors, messages in the caller's language, no question text in the logs, and the `/docs` page.
+
+## API tests with Postman
+
+`postman/guest-ai-assistant.postman_collection.json` tests the REST API from the outside, over HTTP, as another program would use it: 19 requests with 72 checks.
+
+- **Basics:** the health check and the list of properties.
+- **Asking a question:** an answer with its source, a question the guide cannot answer, and the longest question allowed (2,000 characters).
+- **Invalid requests:** no question, an empty one, only spaces, a number instead of text, an unknown field, 2,001 characters, an unknown property and the wrong HTTP method.
+- **AI service error:** when Gemini fails, the caller gets a 502 with a message in their language and no technical details.
+- **Hourly limit:** three questions are answered, the fourth gets a 429, and another caller is still answered.
+
+Every request also checks that the reply is JSON and arrives in under 2 seconds.
+
+Gemini is fake here, so no API key is used and nothing is charged. `postman/fake_api.py` starts the real API code with a stand-in for Gemini that returns prepared replies, on a temporary copy of the demo property. In the activated virtual environment:
+
+```powershell
+python postman/fake_api.py
+```
+
+It prints nothing when it is ready; http://127.0.0.1:8001/docs opens in the browser. It uses the same port as the Docker API, so run `docker compose down` first if that is running. Leave the window open, and press Ctrl+C to stop it at the end.
+
+Then, in the Postman desktop app:
+1. Click **Import** and choose `postman/guest-ai-assistant.postman_collection.json`.
+2. Open the menu (**...**) of the "Guest AI Assistant API" collection and choose **Run**.
+3. Keep the requests in their order (the hourly limit tests depend on it) and start the run.
+
+GitHub Actions runs the same collection on every push with Newman, Postman's command-line tool.
 
 ## Evaluation with the real API
 

@@ -1,6 +1,7 @@
 # Runs on GitHub's computers on every push and pull request.
-# Two jobs, side by side: the tests (pytest) and the Docker image build.
-# Neither job calls the real Gemini API: the tests use a fake client, and the build only
+# Three jobs, side by side: the tests (pytest), the Postman tests of the REST API and the
+# Docker image build.
+# No job calls the real Gemini API: the tests use a fake client, and the build only
 # installs libraries and copies code (no .env, no API key).
 
 name: CI
@@ -20,6 +21,22 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: pytest
+
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # The & leaves the API running in the background; curl waits until it answers.
+      # Newman is Postman's command line: it runs the same collection as the Postman app.
+      - run: |
+          python postman/fake_api.py &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8001/api/health
+          npx --yes newman@6.2.3 run postman/guest-ai-assistant.postman_collection.json
 
   docker:
     runs-on: ubuntu-latest

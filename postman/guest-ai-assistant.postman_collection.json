@@ -1,0 +1,1002 @@
+{
+  "info": {
+    "name": "Guest AI Assistant API",
+    "description": "Tests for the REST API. Start the API with a fake Gemini first: python postman/fake_api.py\n\nEach request sends a random X-Real-IP, so it counts as a different caller and the hourly limit does not get in the way. Only the last folder keeps the same address on purpose.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8001"
+    },
+    {
+      "key": "slug",
+      "value": "casa-da-ribeira-demo"
+    },
+    {
+      "key": "limited_ip",
+      "value": ""
+    },
+    {
+      "key": "long_question",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request in the collection.",
+          "pm.test(\"answers in under 2 seconds\", () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+          "pm.test(\"answers in JSON\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Basics",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the API says it is ok\", () => pm.expect(pm.response.json()).to.eql({ status: \"ok\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "List properties",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"the demo property is in the list\", () => {",
+                  "    const slugs = pm.response.json().map((property) => property.slug);",
+                  "    pm.expect(slugs).to.include(pm.collectionVariables.get(\"slug\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/properties",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Asking a question",
+      "item": [
+        {
+          "name": "Answer in the guide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const schema = {",
+                  "    type: \"object\",",
+                  "    required: [\"answer\", \"source\", \"in_guide\"],",
+                  "    additionalProperties: false,",
+                  "    properties: {",
+                  "        answer: { type: \"string\", minLength: 1 },",
+                  "        source: { type: \"array\", items: { type: \"string\" } },",
+                  "        in_guide: { type: \"boolean\" }",
+                  "    }",
+                  "};",
+                  "",
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the JSON has the agreed shape\", () => pm.response.to.have.jsonSchema(schema));",
+                  "",
+                  "pm.test(\"the answer comes from the guide and names its source\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.in_guide).to.be.true;",
+                  "    pm.expect(body.source).to.eql([\"the-house.md\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the Wi-Fi password?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Answer not in the guide",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const schema = {",
+                  "    type: \"object\",",
+                  "    required: [\"answer\", \"source\", \"in_guide\"],",
+                  "    additionalProperties: false,",
+                  "    properties: {",
+                  "        answer: { type: \"string\", minLength: 1 },",
+                  "        source: { type: \"array\", items: { type: \"string\" } },",
+                  "        in_guide: { type: \"boolean\" }",
+                  "    }",
+                  "};",
+                  "",
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the JSON has the agreed shape\", () => pm.response.to.have.jsonSchema(schema));",
+                  "",
+                  "pm.test(\"it admits the guide has no answer\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.in_guide).to.be.false;",
+                  "    pm.expect(body.source).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"Do you have a baby cot?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Longest question allowed (2000 characters)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"long_question\", \"x\".repeat(2000));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "Boundary value: the last length that is accepted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"{{long_question}}\"}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Invalid requests",
+      "item": [
+        {
+          "name": "No question",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test(\"the error points to 'question'\", () => {",
+                  "    // FastAPI returns {\"detail\": [{\"loc\": [\"body\", \"field\"], \"msg\": \"...\"}]}",
+                  "    const fields = pm.response.json().detail.map((error) => error.loc.at(-1));",
+                  "    pm.expect(fields).to.include(\"question\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "The required field is missing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empty question",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test(\"the error points to 'question'\", () => {",
+                  "    // FastAPI returns {\"detail\": [{\"loc\": [\"body\", \"field\"], \"msg\": \"...\"}]}",
+                  "    const fields = pm.response.json().detail.map((error) => error.loc.at(-1));",
+                  "    pm.expect(fields).to.include(\"question\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "Below the minimum length.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Only spaces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test(\"the error points to 'question'\", () => {",
+                  "    // FastAPI returns {\"detail\": [{\"loc\": [\"body\", \"field\"], \"msg\": \"...\"}]}",
+                  "    const fields = pm.response.json().detail.map((error) => error.loc.at(-1));",
+                  "    pm.expect(fields).to.include(\"question\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "The API strips the spaces, so nothing is left.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"    \"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Number instead of text",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test(\"the error points to 'question'\", () => {",
+                  "    // FastAPI returns {\"detail\": [{\"loc\": [\"body\", \"field\"], \"msg\": \"...\"}]}",
+                  "    const fields = pm.response.json().detail.map((error) => error.loc.at(-1));",
+                  "    pm.expect(fields).to.include(\"question\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "Wrong type.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": 42}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test(\"the error points to 'language'\", () => {",
+                  "    // FastAPI returns {\"detail\": [{\"loc\": [\"body\", \"field\"], \"msg\": \"...\"}]}",
+                  "    const fields = pm.response.json().detail.map((error) => error.loc.at(-1));",
+                  "    pm.expect(fields).to.include(\"language\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "The API refuses fields it does not know.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"Wi-Fi?\", \"language\": \"en\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Question too long (2001 characters)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"long_question\", \"x\".repeat(2001));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test(\"the reason is the length\", () => {",
+                  "    pm.expect(pm.response.json().detail[0].type).to.eql(\"string_too_long\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "Boundary value: the first length that is refused.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"{{long_question}}\"}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown property",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"the message names the property\", () => pm.expect(pm.response.json().detail).to.include(\"no-such-place\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/no-such-place/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "no-such-place",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the Wi-Fi password?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Wrong method",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 405\", () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "Asking needs POST; GET is refused."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. AI service error",
+      "item": [
+        {
+          "name": "Gemini fails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 502\", () => pm.response.to.have.status(502));",
+                  "",
+                  "pm.test(\"the message is in the caller's language and shows no technical details\", () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.match(/^El asistente/);",
+                  "    pm.expect(detail).to.not.include(\"fake error\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "es"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"SIMULATE AI ERROR\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Hourly limit (run the whole folder, in order)",
+      "item": [
+        {
+          "name": "Question 1 of 3 is answered",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// One new address for the whole folder, so the test can be repeated.",
+                  "pm.collectionVariables.set(\"limited_ip\", pm.variables.replaceIn(\"{{$randomIP}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{limited_ip}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the Wi-Fi password?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Question 2 of 3 is answered",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{limited_ip}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the Wi-Fi password?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Question 3 of 3 is answered",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{limited_ip}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the Wi-Fi password?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Question 4 is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 429\", () => pm.response.to.have.status(429));",
+                  "pm.test(\"the message is in Portuguese\", () => pm.expect(pm.response.json().detail).to.match(/^Fez muitas perguntas/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{limited_ip}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "pt-PT"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the Wi-Fi password?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Another caller is still answered",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Real-IP",
+                "value": "{{$randomIP}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/properties/{{slug}}/ask",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "properties",
+                "{{slug}}",
+                "ask"
+              ]
+            },
+            "description": "The limit counts each address separately.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\": \"What is the Wi-Fi password?\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
